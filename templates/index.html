@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberSentinel - Smart Port Ransomware Response Engine</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="brand">
+            <i class="fa-solid fa-shield-halved"></i> CyberSentinel <span>| PIER71 DEMO</span>
+        </div>
+        <div class="sys-status">
+            <div class="status-dot"></div>
+            <span>FASTAPI BACKEND ONLINE</span>
+        </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="dashboard-container">
+        
+        <!-- TELEMETRY METRIC WIDGETS -->
+        <div class="card col-span-1">
+            <div class="metric-header">
+                <span>Model Accuracy</span>
+                <i class="fa-solid fa-chart-line cyan-glow"></i>
+            </div>
+            <div class="metric-value cyan-glow">99.0%</div>
+            <div class="metric-sub">XGBoost Classifer</div>
+        </div>
+
+        <div class="card col-span-1">
+            <div class="metric-header">
+                <span>Dataset Records</span>
+                <i class="fa-solid fa-database purple-glow"></i>
+            </div>
+            <div class="metric-value purple-glow">211,043</div>
+            <div class="metric-sub">TON_IoT & CIC-IDS2017</div>
+        </div>
+
+        <div class="card col-span-1">
+            <div class="metric-header">
+                <span>Threat Score Limit</span>
+                <i class="fa-solid fa-triangle-exclamation red-glow"></i>
+            </div>
+            <div class="metric-value red-glow">50.0</div>
+            <div class="metric-sub">Alert Auto-Threshold</div>
+        </div>
+
+        <div class="card col-span-1">
+            <div class="metric-header">
+                <span>Alerts Registered</span>
+                <i class="fa-solid fa-bell-slash text-secondary" id="alerts-count-icon"></i>
+            </div>
+            <div class="metric-value" id="alerts-count">0</div>
+            <div class="metric-sub">Stored in MongoDB</div>
+        </div>
+
+        <!-- THREAT SIMULATOR PLAYGROUND -->
+        <div class="card col-span-2">
+            <div class="section-title">
+                <i class="fa-solid fa-gamepad cyan-glow"></i> Traffic Anomaly Simulator
+            </div>
+            
+            <div class="form-group">
+                <label>Preset Attack Templates</label>
+                <div class="btn-row">
+                    <button class="btn-secondary" onclick="loadPreset('normal')">Normal Modbus</button>
+                    <button class="btn-secondary" onclick="loadPreset('ransomware')">Ransomware Behavior</button>
+                    <button class="btn-secondary" onclick="loadPreset('scanning')">Port Scanning Anomaly</button>
+                    <button class="btn-secondary" onclick="loadPreset('dos')">DDoS Connection Flood</button>
+                </div>
+            </div>
+
+            <form id="detect-form">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Source IP</label>
+                        <input type="text" id="src_ip" value="192.168.1.100">
+                    </div>
+                    <div class="form-group">
+                        <label>Destination IP</label>
+                        <input type="text" id="dst_ip" value="10.0.0.5">
+                    </div>
+                    <div class="form-group">
+                        <label>Protocol</label>
+                        <input type="text" id="proto" value="tcp">
+                    </div>
+                    <div class="form-group">
+                        <label>Service</label>
+                        <input type="text" id="service" value="modbus">
+                    </div>
+                    <div class="form-group">
+                        <label>Src Bytes</label>
+                        <input type="number" id="src_bytes" value="450">
+                    </div>
+                    <div class="form-group">
+                        <label>Dst Bytes</label>
+                        <input type="number" id="dst_bytes" value="120">
+                    </div>
+                    <div class="form-group">
+                        <label>Connection State</label>
+                        <input type="text" id="conn_state" value="S0">
+                    </div>
+                    <div class="form-group">
+                        <label>Weird Name Indicator</label>
+                        <input type="text" id="weird_name" value="0">
+                    </div>
+                </div>
+
+                <button type="button" class="btn-primary" onclick="simulateDetection()">
+                    <i class="fa-solid fa-bolt"></i> Evaluate Traffic Flow
+                </button>
+            </form>
+        </div>
+
+        <!-- SIMULATOR OUTCOME PANEL -->
+        <div class="card col-span-2">
+            <div class="section-title">
+                <i class="fa-solid fa-magnifying-glass-chart purple-glow"></i> Anomaly Evaluation Outcome
+            </div>
+            
+            <div class="result-gauge-box" id="gauge-container">
+                <div class="gauge-circle" id="gauge-graphic">
+                    <div class="gauge-val" id="gauge-score">0</div>
+                </div>
+                <div style="margin-top: 0.5rem;">
+                    <span class="badge badge-low" id="badge-level">NO DATA</span>
+                </div>
+                <p id="outcome-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 1rem; line-height: 1.4;">
+                    Submit a simulated payload from the traffic playground to trigger machine learning evaluation and threat severity scoring.
+                </p>
+            </div>
+            
+            <div style="margin-top: 1.5rem; display: none;" id="inference-confidence-row">
+                <label>Model Confidence</label>
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; margin-top: 0.25rem;">
+                    <span>Normal: <b id="conf-normal">0%</b></span>
+                    <span>Malicious: <b id="conf-attack" style="color: var(--neon-red);">0%</b></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ATTACK GRAPH & CORRELATION VECTOR -->
+        <div class="card col-span-2">
+            <div class="section-title">
+                <i class="fa-solid fa-diagram-project purple-glow"></i> Dynamic Attack Graph Path
+            </div>
+            
+            <div class="graph-placeholder">
+                <canvas id="attackCanvas" class="graph-canvas"></canvas>
+                <div class="graph-legend">
+                    <div class="legend-item"><div class="legend-color" style="background: var(--neon-cyan);"></div><span>Attacker Host</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: var(--neon-purple);"></div><span>Correlated Point</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background: var(--neon-red);"></div><span>Target Asset</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SOAR REMEDIATION RESPONSE ACTION -->
+        <div class="card col-span-2">
+            <div class="section-title">
+                <i class="fa-solid fa-robot cyan-glow"></i> SOAR Response Orchestration
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.4;">
+                Select a remediation action to automatically simulate network protection protocols for CyberSentinel.
+            </p>
+            
+            <div class="soar-grid">
+                <button class="btn-soar" onclick="triggerSoarAction('host_isolation', '10.0.0.5')">
+                    <span class="action-title"><i class="fa-solid fa-scissors" style="color: var(--neon-red);"></i> Host Isolation</span>
+                    <span class="action-desc">Disconnect target completely from subnet.</span>
+                </button>
+                <button class="btn-soar" onclick="triggerSoarAction('port_block', '10.0.0.5')">
+                    <span class="action-title"><i class="fa-solid fa-ban" style="color: var(--neon-yellow);"></i> Port Block</span>
+                    <span class="action-desc">Reject PLC traffic port matching rule.</span>
+                </button>
+                <button class="btn-soar" onclick="triggerSoarAction('firewall_rule', '192.168.1.100')">
+                    <span class="action-title"><i class="fa-solid fa-rectangle-list" style="color: var(--neon-cyan);"></i> Firewall Rule</span>
+                    <span class="action-desc">Blacklist malicious Source IP address.</span>
+                </button>
+                <button class="btn-soar" onclick="triggerSoarAction('plc_override', 'PLC_PORT_7')">
+                    <span class="action-title"><i class="fa-solid fa-wrench" style="color: var(--neon-purple);"></i> PLC Override</span>
+                    <span class="action-desc">Issue controller override instructions.</span>
+                </button>
+            </div>
+
+            <div class="response-log-box" id="soar-console">
+                [SYSTEM LOGS]: Waiting for remediation trigger...
+            </div>
+        </div>
+
+        <!-- ACTIVE SYSTEM ALERTS HISTORY -->
+        <div class="card col-span-4">
+            <div class="section-title" style="display: flex; justify-content: space-between;">
+                <span><i class="fa-solid fa-clock-rotate-left red-glow"></i> Active Cyber Sentinel Alerts (Live MongoDB Feed)</span>
+                <button class="btn-secondary" onclick="fetchAlerts()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+            </div>
+            
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Source</th>
+                            <th>Target</th>
+                            <th>Protocol / Service</th>
+                            <th>Threat Score</th>
+                            <th>Severity</th>
+                            <th>Mitigation</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts-table-body">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 2rem;">
+                                No alerts loaded. Start evaluations to register anomalies.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JS Scripts for Dashboard Interactivity -->
+    <script>
+        // Preset Attack vectors
+        const presets = {
+            normal: {
+                src_ip: "192.168.1.25",
+                dst_ip: "10.0.0.5",
+                proto: "tcp",
+                service: "modbus",
+                src_bytes: 380,
+                dst_bytes: 90,
+                conn_state: "SF",
+                weird_name: "0"
+            },
+            ransomware: {
+                src_ip: "192.168.1.115",
+                dst_ip: "10.0.0.12",
+                proto: "tcp",
+                service: "ssl",
+                src_bytes: 950000,
+                dst_bytes: 45000,
+                conn_state: "S0",
+                weird_name: "weird_notice_flow"
+            },
+            scanning: {
+                src_ip: "192.168.1.100",
+                dst_ip: "10.0.0.1",
+                proto: "tcp",
+                service: "0",
+                src_bytes: 0,
+                dst_bytes: 0,
+                conn_state: "S0",
+                weird_name: "0"
+            },
+            dos: {
+                src_ip: "192.168.1.220",
+                dst_ip: "10.0.0.5",
+                proto: "udp",
+                service: "dns",
+                src_bytes: 1500000,
+                dst_bytes: 0,
+                conn_state: "S0",
+                weird_name: "0"
+            }
+        };
+
+        // Load Preset into simulator
+        function loadPreset(key) {
+            const data = presets[key];
+            if (!data) return;
+            document.getElementById("src_ip").value = data.src_ip;
+            document.getElementById("dst_ip").value = data.dst_ip;
+            document.getElementById("proto").value = data.proto;
+            document.getElementById("service").value = data.service;
+            document.getElementById("src_bytes").value = data.src_bytes;
+            document.getElementById("dst_bytes").value = data.dst_bytes;
+            document.getElementById("conn_state").value = data.conn_state;
+            document.getElementById("weird_name").value = data.weird_name;
+        }
+
+        // Animate Threat Gauge
+        function setThreatGauge(score, severity) {
+            const circle = document.getElementById("gauge-graphic");
+            const scoreText = document.getElementById("gauge-score");
+            const badge = document.getElementById("badge-level");
+            
+            scoreText.innerText = score;
+            
+            // Set severity color configurations
+            let color = "var(--neon-green)";
+            let badgeClass = "badge-low";
+            
+            if (severity === "MEDIUM") {
+                color = "var(--neon-yellow)";
+                badgeClass = "badge-medium";
+            } else if (severity === "HIGH") {
+                color = "#f97316";
+                badgeClass = "badge-high";
+            } else if (severity === "CRITICAL") {
+                color = "var(--neon-red)";
+                badgeClass = "badge-critical";
+            }
+            
+            circle.style.background = `conic-gradient(${color} ${score}%, #1e293b ${score}%)`;
+            badge.className = `badge ${badgeClass}`;
+            badge.innerText = severity;
+        }
+
+        // POST Evaluate Traffic Anomaly
+        async function simulateDetection() {
+            const payload = {
+                src_ip: document.getElementById("src_ip").value,
+                dst_ip: document.getElementById("dst_ip").value,
+                proto: document.getElementById("proto").value,
+                service: document.getElementById("service").value,
+                duration: 0.1,
+                src_bytes: parseInt(document.getElementById("src_bytes").value) || 0,
+                dst_bytes: parseInt(document.getElementById("dst_bytes").value) || 0,
+                conn_state: document.getElementById("conn_state").value,
+                weird_name: document.getElementById("weird_name").value
+            };
+
+            try {
+                const response = await fetch("/api/threat/detect", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                // Update UI Gauge
+                setThreatGauge(result.threat_score, result.severity);
+                
+                // Update confidence panel
+                document.getElementById("inference-confidence-row").style.display = "block";
+                const attackPct = (result.confidence * 100).toFixed(2);
+                const normalPct = (100 - attackPct).toFixed(2);
+                document.getElementById("conf-normal").innerText = `${normalPct}%`;
+                document.getElementById("conf-attack").innerText = `${attackPct}%`;
+                
+                // Update outcome description
+                const outcomeDesc = document.getElementById("outcome-desc");
+                if (result.predicted_class === "Attack/Malicious") {
+                    outcomeDesc.innerHTML = `<span style="color: var(--neon-red); font-weight:700;"><i class="fa-solid fa-triangle-exclamation"></i> MALICIOUS ACTIVITY DETECTED.</span> Model classified network flow as <b>${result.predicted_class}</b>. Ransomware threat score calculated at <b>${result.threat_score}</b>. PostgreSQL incidents and Neo4j attack graph records triggered.`;
+                    drawAttackGraph(payload.src_ip, payload.dst_ip, true);
+                } else {
+                    outcomeDesc.innerHTML = `<span style="color: var(--neon-green); font-weight:700;"><i class="fa-solid fa-circle-check"></i> NORMAL FLOW REGISTERED.</span> Event evaluated safely. Threat score of <b>${result.threat_score}</b> falls below dangerous parameters.`;
+                    drawAttackGraph(payload.src_ip, payload.dst_ip, false);
+                }
+                
+                // Refresh Alert list
+                setTimeout(fetchAlerts, 1000);
+            } catch (err) {
+                console.error("Evaluation error:", err);
+            }
+        }
+
+        // GET Alerts Log Feed
+        async function fetchAlerts() {
+            try {
+                const response = await fetch("/api/threat/alerts?limit=10");
+                const data = await response.json();
+                const tableBody = document.getElementById("alerts-table-body");
+                const alertsCount = document.getElementById("alerts-count");
+                const countIcon = document.getElementById("alerts-count-icon");
+                
+                alertsCount.innerText = data.count || 0;
+                if (data.count > 0) {
+                    countIcon.className = "fa-solid fa-bell text-danger red-glow";
+                    alertsCount.className = "metric-value red-glow";
+                } else {
+                    countIcon.className = "fa-solid fa-bell-slash text-secondary";
+                    alertsCount.className = "metric-value";
+                }
+                
+                if (!data.alerts || data.alerts.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 2rem;">No alerts found in MongoDB</td></tr>`;
+                    return;
+                }
+                
+                tableBody.innerHTML = data.alerts.map(alert => {
+                    const ts = new Date(alert.timestamp).toLocaleTimeString();
+                    const p = alert.payload || {};
+                    let severityClass = "badge-low";
+                    if (alert.severity === "MEDIUM") severityClass = "badge-medium";
+                    else if (alert.severity === "HIGH") severityClass = "badge-high";
+                    else if (alert.severity === "CRITICAL") severityClass = "badge-critical";
+                    
+                    return `
+                        <tr>
+                            <td>${ts}</td>
+                            <td><i class="fa-solid fa-desktop" style="color:var(--text-secondary); margin-right:5px;"></i> ${p.src_ip || 'N/A'}</td>
+                            <td><i class="fa-solid fa-network-wired" style="color:var(--neon-cyan); margin-right:5px;"></i> ${p.dst_ip || 'N/A'}</td>
+                            <td><span style="text-transform: uppercase;">${p.proto || 'N/A'} / ${p.service || 'N/A'}</span></td>
+                            <td><b style="font-size: 1rem;">${alert.threat_score}</b></td>
+                            <td><span class="badge ${severityClass}">${alert.severity}</span></td>
+                            <td>
+                                <button class="btn-secondary" style="padding: 0.2rem 0.5rem; font-size:0.7rem;" onclick="triggerSoarAction('host_isolation', '${p.dst_ip}')">Isolate</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join("");
+            } catch (err) {
+                console.error("Fetch alerts failed:", err);
+            }
+        }
+
+        // POST Simulated SOAR Action
+        async function triggerSoarAction(actionType, target) {
+            const consoleBox = document.getElementById("soar-console");
+            consoleBox.innerHTML += `\n[ACTION]: Initiating SOAR response '${actionType}' on '${target}'...`;
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+            
+            try {
+                // Post remediation to /response (let's use incident_id: 1 for mock simulation)
+                const response = await fetch("/api/threat/response", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        incident_id: 1,
+                        action_type: actionType,
+                        target_host: target
+                    })
+                });
+                
+                const data = await response.json();
+                if (response.ok && data.status === "success") {
+                    consoleBox.innerHTML += `\n<span style="color:var(--neon-green)">[SUCCESS]: ${data.output}</span>`;
+                } else {
+                    const errorMsg = data.detail || data.output || "Incident not found. Run a simulation first.";
+                    consoleBox.innerHTML += `\n<span style="color:var(--neon-red)">[FAILURE]: Execution rejected. ${errorMsg}</span>`;
+                }
+            } catch (err) {
+                consoleBox.innerHTML += `\n<span style="color:var(--neon-red)">[ERROR]: Database/Network Exception. Mocking isolation action local completion.</span>`;
+            }
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        }
+
+        // Canvas Node Graph Visualizer (Simulating Neo4j Threat path)
+        function drawAttackGraph(srcIp, dstIp, isAttack) {
+            const canvas = document.getElementById("attackCanvas");
+            const ctx = canvas.getContext("2d");
+            
+            // Set canvas dynamic height
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            // Draw Nodes
+            // 1. Attacker Node
+            ctx.beginPath();
+            ctx.arc(centerX - 120, centerY, 15, 0, 2 * Math.PI);
+            ctx.fillStyle = isAttack ? "var(--neon-red)" : "var(--neon-cyan)";
+            ctx.fill();
+            ctx.shadowColor = isAttack ? "rgba(239, 68, 68, 0.8)" : "rgba(6, 182, 212, 0.8)";
+            ctx.shadowBlur = 10;
+            
+            // 2. Correlated Point
+            ctx.beginPath();
+            ctx.arc(centerX, centerY - 40, 15, 0, 2 * Math.PI);
+            ctx.fillStyle = "var(--neon-purple)";
+            ctx.fill();
+            ctx.shadowColor = "rgba(139, 92, 246, 0.8)";
+            ctx.shadowBlur = 10;
+            
+            // 3. Target Node
+            ctx.beginPath();
+            ctx.arc(centerX + 120, centerY, 15, 0, 2 * Math.PI);
+            ctx.fillStyle = isAttack ? "var(--neon-red)" : "var(--text-secondary)";
+            ctx.fill();
+            ctx.shadowColor = isAttack ? "rgba(239, 68, 68, 0.8)" : "rgba(255,255,255,0.2)";
+            ctx.shadowBlur = 10;
+            
+            // Labels
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "var(--text-primary)";
+            ctx.font = "10px Inter";
+            ctx.textAlign = "center";
+            ctx.fillText(srcIp || "192.168.1.100", centerX - 120, centerY + 30);
+            ctx.fillText("CORR-INCIDENT", centerX, centerY - 65);
+            ctx.fillText(dstIp || "10.0.0.5 (PLC)", centerX + 120, centerY + 30);
+            
+            // Draw connecting arrows
+            ctx.strokeStyle = isAttack ? "var(--neon-red)" : "var(--border-color)";
+            ctx.lineWidth = 2;
+            
+            // Arrow Line 1 (Attacker to Correlated)
+            ctx.beginPath();
+            ctx.moveTo(centerX - 105, centerY);
+            ctx.lineTo(centerX - 15, centerY - 35);
+            ctx.stroke();
+            
+            // Arrow Line 2 (Correlated to Target)
+            ctx.beginPath();
+            ctx.moveTo(centerX + 15, centerY - 35);
+            ctx.lineTo(centerX + 105, centerY);
+            ctx.stroke();
+        }
+
+        // Initial setup on window load
+        window.onload = () => {
+            fetchAlerts();
+            drawAttackGraph("192.168.1.100", "10.0.0.5 (PLC)", false);
+        };
+    </script>
+</body>
+</html>

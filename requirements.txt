@@ -1,0 +1,12 @@
+# Add your dependencies below
+fastapi
+uvicorn
+pandas
+numpy
+scikit-learn
+xgboost
+pymongo
+psycopg2-binary
+neo4j
+python-dotenv
+joblib
